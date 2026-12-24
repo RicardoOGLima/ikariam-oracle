@@ -74,6 +74,23 @@ export function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [passiveReader, setPassiveReader] = useState<boolean>(true);
   const [lastSnapshot, setLastSnapshot] = useState<GameScreenSnapshot | null>(null);
+  const [cities, setCities] = useState<CityRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem("oracle_real_cities_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((c: CityRecord) => !c.isDemo) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [account, setAccount] = useState<AccountSnapshot | null>(() => {
+    try {
+      const raw = localStorage.getItem("oracle_account_v1");
+      return raw ? (JSON.parse(raw) as AccountSnapshot) : null;
+    } catch {
+      return null;
+    }
+  });
   const [pendingUpdate, setPendingUpdate] = useState<Update | null>(null);
   const [updating, setUpdating] = useState<boolean>(false);
 
@@ -113,6 +130,7 @@ export function App() {
         const current: CityRecord[] = raw ? JSON.parse(raw) : [];
         const updated = upsertCityFromSnapshot(Array.isArray(current) ? current : [], snap);
         localStorage.setItem("oracle_real_cities_v1", JSON.stringify(updated));
+        setCities(updated);
 
         const prevAccRaw = localStorage.getItem("oracle_account_v1");
         const prevAcc: AccountSnapshot | null = prevAccRaw ? JSON.parse(prevAccRaw) : null;
@@ -131,6 +149,7 @@ export function App() {
           observedAt: new Date().toISOString(),
         };
         localStorage.setItem("oracle_account_v1", JSON.stringify(acc));
+        setAccount(acc);
       } catch {
         // ignora erro de storage
       }
@@ -270,7 +289,7 @@ export function App() {
               IKARIAM ORACLE
             </div>
             <div className="text-[10px] text-slate-400 tracking-wide">
-              v0.4.0 · Ikariam v17.7.0
+              v0.5.0 · Ikariam v17.7.0
             </div>
           </div>
         </div>
@@ -486,6 +505,8 @@ export function App() {
                 gameOpened={gameOpened}
                 currentHost={hostLabel}
                 lastSnapshot={lastSnapshot}
+                cities={cities}
+                account={account}
                 onSyncNow={() => void handleSyncScreen()}
               />
             )}
