@@ -12,6 +12,7 @@ import {
   Anchor,
   BookmarkPlus,
   Check,
+  Sparkles,
 } from "lucide-react";
 import {
   ArmyUnitEntry,
@@ -20,6 +21,7 @@ import {
   LAND_UNITS,
   LandBattleResult,
   getFieldTier,
+  runLandSensitivity,
   simulateLandBattle,
 } from "../engines/battleLand";
 import {
@@ -108,29 +110,35 @@ export function BattleLabView() {
   const [seaAtkMap, setSeaAtkMap] = useState<UnitDraftMap>(DEFAULT_SEA_ATK);
   const [seaDefMap, setSeaDefMap] = useState<UnitDraftMap>(DEFAULT_SEA_DEF);
   const [showRounds, setShowRounds] = useState<boolean>(false);
+  const [showSensitivity, setShowSensitivity] = useState<boolean>(true);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
   const tier = useMemo(() => getFieldTier(townHall), [townHall]);
   const seaTier = useMemo(() => getSeaFieldTier(portLevel), [portLevel]);
 
-  const landResult = useMemo(
-    () =>
-      simulateLandBattle({
-        townHallLevel: townHall,
-        wallLevel,
-        maxRounds,
-        attacker: {
-          label: "Atacante",
-          forgePreset: atkForge,
-          units: toEntries(atkMap),
-        },
-        defender: {
-          label: "Defensor",
-          forgePreset: defForge,
-          units: toEntries(defMap),
-        },
-      }),
+  const landInput = useMemo(
+    () => ({
+      townHallLevel: townHall,
+      wallLevel,
+      maxRounds,
+      attacker: {
+        label: "Atacante",
+        forgePreset: atkForge,
+        units: toEntries(atkMap),
+      },
+      defender: {
+        label: "Defensor",
+        forgePreset: defForge,
+        units: toEntries(defMap),
+      },
+    }),
     [townHall, wallLevel, maxRounds, atkForge, defForge, atkMap, defMap],
+  );
+
+  const landResult = useMemo(() => simulateLandBattle(landInput), [landInput]);
+  const sensitivity = useMemo(
+    () => (mode === "LAND" && showSensitivity ? runLandSensitivity(landInput) : null),
+    [mode, showSensitivity, landInput],
   );
 
   const seaResult = useMemo(
@@ -419,9 +427,36 @@ export function BattleLabView() {
             className={`rounded-xl bg-[#0C1427] border ${side.accent} p-3.5 space-y-2`}
           >
             <div className="flex items-center justify-between pb-1 border-b border-white/5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                {side.title}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+                  {side.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => side.setter({})}
+                  className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 cursor-pointer"
+                >
+                  Zerar
+                </button>
+                {mode === "LAND" && side.title === "Atacante" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      side.setter({
+                        hoplite: { count: 210, atk: 1, def: 1 },
+                        swordsman: { count: 120, atk: 1, def: 0 },
+                        sulphur_carabineer: { count: 60, atk: 1, def: 0 },
+                        mortar: { count: 18, atk: 0, def: 0 },
+                        doctor: { count: 10, atk: 0, def: 0 },
+                        cook: { count: 8, atk: 0, def: 0 },
+                      })
+                    }
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 cursor-pointer"
+                  >
+                    Cerco Padrão
+                  </button>
+                )}
+              </div>
               <div className="flex items-center gap-3 text-[10px] text-slate-400">
                 <span>Qtd</span>
                 <span>Of. Atq</span>
@@ -435,15 +470,31 @@ export function BattleLabView() {
                 return (
                   <div
                     key={u.id}
-                    className={`grid grid-cols-[1fr_76px_48px_48px] items-center gap-2 px-2 py-1 rounded-lg text-xs ${
+                    className={`grid grid-cols-[1fr_auto_64px_44px_44px] items-center gap-1.5 px-2 py-1 rounded-lg text-xs ${
                       val.count > 0 ? "bg-[#121E3A]" : "bg-[#070B16]/40 opacity-75"
                     }`}
                   >
                     <div className="truncate">
                       <span className="text-slate-200 font-medium">{u.namePt}</span>
                       <span className="ml-1.5 text-[10px] text-slate-500">
-                        HP {u.hp} · {u.size}esp
+                        {u.size}esp
                       </span>
+                    </div>
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => updateUnit(side.setter, u.id, { count: val.count + 10 })}
+                        className="px-1 py-0.5 rounded bg-white/5 hover:bg-amber-500/20 text-[10px] text-slate-300 cursor-pointer"
+                      >
+                        +10
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateUnit(side.setter, u.id, { count: val.count + 50 })}
+                        className="px-1 py-0.5 rounded bg-white/5 hover:bg-amber-500/20 text-[10px] text-slate-300 cursor-pointer"
+                      >
+                        +50
+                      </button>
                     </div>
                     <input
                       type="number"
@@ -452,7 +503,7 @@ export function BattleLabView() {
                       onChange={(e) =>
                         updateUnit(side.setter, u.id, { count: Number(e.target.value) || 0 })
                       }
-                      className="w-full rounded bg-[#070B16] border border-white/10 px-2 py-1 text-xs text-right tabular-nums text-slate-100"
+                      className="w-full rounded bg-[#070B16] border border-white/10 px-1.5 py-1 text-xs text-right tabular-nums text-slate-100"
                     />
                     <input
                       type="number"
@@ -586,6 +637,42 @@ export function BattleLabView() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Análise de sensibilidade em 3 cenários */}
+        {sensitivity && (
+          <div className="rounded-lg bg-[#070B16]/70 border border-white/8 p-3 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 font-semibold text-amber-200">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                E se o defensor tiver melhorias desconhecidas?
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSensitivity(false)}
+                className="text-[10px] text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                Ocultar
+              </button>
+            </div>
+            <div className="grid sm:grid-cols-3 gap-2 text-xs">
+              {[
+                { label: "Otimista (Defensor 0/0)", res: sensitivity.optimistic, cls: "border-emerald-500/25" },
+                { label: "Central (Configuração atual)", res: sensitivity.central, cls: "border-amber-500/25" },
+                { label: "Pessimista (Oficina 3 + Forja 5)", res: sensitivity.pessimistic, cls: "border-rose-500/25" },
+              ].map((sc) => (
+                <div key={sc.label} className={`rounded-lg bg-[#0C1427] border ${sc.cls} p-2.5 space-y-1`}>
+                  <div className="text-[10px] text-slate-400">{sc.label}</div>
+                  <div className="font-semibold text-slate-100">
+                    {OUTCOME_LABEL[sc.res.outcome].text.replace("Vitória prevista: ", "")}
+                  </div>
+                  <div className="text-[11px] text-slate-300 tabular-nums">
+                    Perdas Atacante: <strong className="text-rose-300">{sc.res.attacker.lostTotal}</strong> · {sc.res.roundsPlayed} rd
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

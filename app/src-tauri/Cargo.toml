@@ -1,6 +1,6 @@
 [package]
 name = "ikariam-oracle"
-version = "0.3.1"
+version = "0.4.0"
 description = "Ikariam Oracle - acompanhante estratégico pessoal (projeto de fã, não oficial)"
 authors = ["Ricardo Lima"]
 edition = "2024"

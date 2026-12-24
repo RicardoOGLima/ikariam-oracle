@@ -518,3 +518,34 @@ export function simulateLandBattle(input: LandBattleInput): LandBattleResult {
     ],
   };
 }
+
+export interface SensitivityBand {
+  optimistic: LandBattleResult; // defensor sem oficina (0/0) e sem forja
+  central: LandBattleResult;    // configuração exata informada
+  pessimistic: LandBattleResult; // defensor com oficina 3/3 e Forja Nv.5
+}
+
+/**
+ * Roda 3 cenários variando apenas as melhorias desconhecidas do defensor
+ * (melhor caso, caso central, pior caso), sem inventar percentuais falsos.
+ */
+export function runLandSensitivity(input: LandBattleInput): SensitivityBand {
+  const withDefUpgrades = (upg: number, forge: ForgePresetId): LandBattleInput => ({
+    ...input,
+    defender: {
+      ...input.defender,
+      forgePreset: forge,
+      units: input.defender.units.map((u) => ({
+        ...u,
+        attackUpgrade: upg,
+        armorUpgrade: upg,
+      })),
+    },
+  });
+
+  return {
+    optimistic: simulateLandBattle(withDefUpgrades(0, "none")),
+    central: simulateLandBattle(input),
+    pessimistic: simulateLandBattle(withDefUpgrades(3, "lvl5_wiki")),
+  };
+}

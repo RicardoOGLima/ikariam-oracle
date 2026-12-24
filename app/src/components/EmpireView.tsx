@@ -13,11 +13,14 @@ import {
   FlaskConical,
   ChevronDown,
   ChevronUp,
+  Bell,
+  CheckCircle2,
 } from "lucide-react";
 import {
   AccountSnapshot,
   CityRecord,
   DEMO_CITIES,
+  generateEmpireAlerts,
   parseResourcePaste,
   summarizeEmpire,
 } from "../engines/empire";
@@ -69,6 +72,10 @@ export function EmpireView() {
 
   const activeCities = showDemo && realCities.length === 0 ? DEMO_CITIES : realCities;
   const summary = useMemo(() => summarizeEmpire(activeCities), [activeCities]);
+  const alerts = useMemo(
+    () => generateEmpireAlerts(activeCities, account),
+    [activeCities, account],
+  );
   const pastePreview = useMemo(
     () => (pasteText.trim() ? parseResourcePaste(pasteText) : null),
     [pasteText],
@@ -228,6 +235,41 @@ export function EmpireView() {
         ))}
       </div>
 
+      {/* Central de Alertas do Oráculo */}
+      <div className="rounded-xl bg-[#0C1427] border border-white/8 p-3.5 space-y-2">
+        <div className="flex items-center justify-between text-xs font-semibold text-amber-200">
+          <span className="flex items-center gap-1.5">
+            <Bell className="w-4 h-4 text-amber-400" />
+            Alertas do Oráculo ({alerts.length})
+          </span>
+        </div>
+        {alerts.length === 0 ? (
+          <div className="flex items-center gap-2 text-xs text-emerald-300/90 py-1">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>Tudo sob controle — nenhum gargalo crítico ou risco imediato detectado.</span>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-2">
+            {alerts.map((al) => (
+              <div
+                key={al.id}
+                className={`rounded-lg p-2.5 border text-xs flex items-start gap-2 ${
+                  al.severity === "critical"
+                    ? "bg-rose-500/10 border-rose-500/30 text-rose-200"
+                    : "bg-amber-500/10 border-amber-500/25 text-amber-100"
+                }`}
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-semibold">{al.title}</div>
+                  <div className="text-[11px] opacity-85">{al.detail}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Alertas de corrupção */}
       {summary.corruptionWarnings.length > 0 && (
         <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 flex items-start gap-2.5 text-xs text-rose-200">
@@ -253,6 +295,7 @@ export function EmpireView() {
               <th className="px-4 py-2.5">Cidade</th>
               <th className="px-3 py-2.5">Câmara</th>
               <th className="px-3 py-2.5">Pop. (livres/tot)</th>
+              <th className="px-3 py-2.5">Armazém</th>
               <th className="px-3 py-2.5 text-right">Madeira</th>
               <th className="px-3 py-2.5 text-right">Vinho</th>
               <th className="px-3 py-2.5 text-right">Mármore</th>
@@ -264,13 +307,24 @@ export function EmpireView() {
           <tbody className="divide-y divide-white/5">
             {activeCities.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
                   Nenhuma cidade cadastrada ainda. Adicione abaixo ou cole os recursos do jogo.
                 </td>
               </tr>
             ) : (
               activeCities.map((c) => {
                 const expanded = expandedCityId === c.id;
+                const maxStock = Math.max(
+                  c.stock.wood,
+                  c.stock.wine,
+                  c.stock.marble,
+                  c.stock.crystal,
+                  c.stock.sulphur,
+                );
+                const capPct =
+                  c.warehouseCapacity > 0
+                    ? Math.min(100, Math.round((maxStock / c.warehouseCapacity) * 100))
+                    : 0;
                 return (
                   <>
                     <tr key={c.id} className="hover:bg-white/[0.02]">
@@ -287,6 +341,23 @@ export function EmpireView() {
                         {c.citizens != null || c.population != null
                           ? `${c.citizens ?? "?"} / ${c.population ?? "?"}`
                           : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 w-24">
+                        <div className="flex items-center gap-1.5">
+                          <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                capPct >= 90
+                                  ? "bg-rose-400"
+                                  : capPct >= 70
+                                  ? "bg-amber-400"
+                                  : "bg-emerald-400"
+                              }`}
+                              style={{ width: `${capPct}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-slate-400 tabular-nums">{capPct}%</span>
+                        </div>
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.wood.toLocaleString("pt-BR")}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.wine.toLocaleString("pt-BR")}</td>

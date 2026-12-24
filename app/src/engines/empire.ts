@@ -3,7 +3,7 @@
  * Nunca mistura dados DEMO com cidades reais e preserva proveniência.
  */
 
-import { ResourceKey, ResourceVector } from "./economy";
+import { ResourceKey, ResourceVector, calculateWineCoverage } from "./economy";
 
 export type DataQuality = "OBSERVED" | "ESTIMATED" | "UNKNOWN" | "DEMO";
 
@@ -81,6 +81,101 @@ export function summarizeEmpire(cities: CityRecord[]): EmpireSummary {
     totalNetPerHour,
     corruptionWarnings,
   };
+}
+
+export interface EmpireAlert {
+  id: string;
+  severity: "critical" | "warning" | "info";
+  title: string;
+  detail: string;
+}
+
+const RES_NAMES: Record<ResourceKey, string> = {
+  wood: "Madeira",
+  wine: "Vinho",
+  marble: "Mármore",
+  crystal: "Cristal",
+  sulphur: "Enxofre",
+};
+
+/**
+ * Gera alertas acionáveis a partir dos dados observados das cidades e da conta.
+ */
+export function generateEmpireAlerts(
+  cities: CityRecord[],
+  account: AccountSnapshot | null,
+): EmpireAlert[] {
+  const alerts: EmpireAlert[] = [];
+  const summary = summarizeEmpire(cities);
+
+  for (const w of summary.corruptionWarnings) {
+    alerts.push({
+      id: `corr-${w.cityName}`,
+      severity: "warning",
+      title: `Corrupção em ${w.cityName}`,
+      detail: `Residência do Governador Nv.${w.governorLevel} abaixo do Palácio Nv.${w.palaceLevel}.`,
+    });
+  }
+
+  if (account && account.goldNet !== null && account.goldNet < 0 && account.gold !== null) {
+    const hrs = account.gold / Math.abs(account.goldNet);
+    alerts.push({
+      id: "gold-neg",
+      severity: hrs <= 12 ? "critical" : "warning",
+      title: `Saldo de ouro negativo (${account.goldNet}/h)`,
+      detail: `Reserva atual (${account.gold.toLocaleString("pt-BR")}) zera em ~${hrs.toFixed(1)}h.`,
+    });
+  }
+
+  const keys: ResourceKey[] = ["wood", "wine", "marble", "crystal", "sulphur"];
+  for (const c of cities) {
+    // Alerta de falta de vinho
+    if (c.netPerHour.wine < 0) {
+      const wineCov = calculateWineCoverage({
+        stock: c.stock.wine,
+        netPerHour: c.netPerHour.wine,
+        reserveMin: 0,
+      });
+      if (wineCov.hoursToReserve !== null && wineCov.hoursToReserve <= 24) {
+        alerts.push({
+          id: `wine-${c.id}`,
+          severity: wineCov.hoursToReserve <= 6 ? "critical" : "warning",
+          title: `Vinho baixo em ${c.name}`,
+          detail: `Acaba em ~${wineCov.hoursToReserve.toFixed(1)}h (${c.netPerHour.wine}/h).`,
+        });
+      }
+    }
+
+    // Alerta de armazém enchendo
+    if (c.warehouseCapacity > 0) {
+      for (const k of keys) {
+        const rate = c.netPerHour[k];
+        if (rate <= 0) continue;
+        const space = c.warehouseCapacity - c.stock[k];
+        if (space <= 0) {
+          alerts.push({
+            id: `full-${c.id}-${k}`,
+            severity: "critical",
+            title: `Armazém lotado: ${RES_NAMES[k]} (${c.name})`,
+            detail: `Produção de +${rate}/h está sendo desperdiçada.`,
+          });
+        } else {
+          const hrsToFull = space / rate;
+          if (hrsToFull <= 12) {
+            alerts.push({
+              id: `fill-${c.id}-${k}`,
+              severity: hrsToFull <= 4 ? "critical" : "warning",
+              title: `${RES_NAMES[k]} enche em ${hrsToFull.toFixed(1)}h (${c.name})`,
+              detail: `${c.stock[k].toLocaleString("pt-BR")} / ${c.warehouseCapacity.toLocaleString("pt-BR")}.`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  const order = { critical: 0, warning: 1, info: 2 };
+  return alerts.sort((a, b) => order[a.severity] - order[b.severity]);
 }
 
 export const DEMO_CITIES: CityRecord[] = [

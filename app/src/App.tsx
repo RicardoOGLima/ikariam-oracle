@@ -270,7 +270,7 @@ export function App() {
               IKARIAM ORACLE
             </div>
             <div className="text-[10px] text-slate-400 tracking-wide">
-              v0.3.1 · Ikariam v17.7.0
+              v0.4.0 · Ikariam v17.7.0
             </div>
           </div>
         </div>
