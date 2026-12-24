@@ -20,7 +20,7 @@
 | v0.0 Spike: janela jogo + painel | DONE | Login, lobby oculto e abertura do mundo Athena (v17.7.0) validados na mesma janela |
 | v0.1.0 "Presente" | DONE | Simulador terrestre, calculadoras econômicas, cidades, leitor passivo e auto-update GitHub |
 | v0.2.0 "Marítimo & Diário" | DONE | Simulador marítimo (11 navios), Diário de Guerra (Previsto × Real + WAPE), leitor passivo expandido (todas as cidades + taxas) |
-| v0.3.0 "Telemetria Passiva Completa" | DONE | População, receita/h, capacidade de armazém, lista completa de edifícios por cidade, pesquisas e pontos de pesquisa/h |
+| v0.3.1 "Detalhe Ouro & Cenários" | DONE | Detalhe de rendimento/cientistas/manutenção no Império e botão "Puxar dados do Império" na Economia |
 | v0.4 "SQLite & Backup" | NOT_STARTED | Banco SQLite local com histórico e backup em 1 clique + calibração com relatórios reais |
 
 ## Testes

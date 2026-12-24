@@ -178,6 +178,11 @@ export function EmpireView() {
                   ? `${account.goldNet >= 0 ? "+" : ""}${account.goldNet.toLocaleString("pt-BR")}/h`
                   : "—"}
               </div>
+              {(account.goldIncome != null || account.goldScientists != null) && (
+                <div className="text-[10px] text-slate-400 tabular-nums mt-0.5">
+                  Rend: +{account.goldIncome ?? 0} · Cient: -{Math.abs(account.goldScientists ?? 0)} · Manut: -{Math.abs(account.goldUpkeep ?? 0)}
+                </div>
+              )}
             </div>
             <Users className="w-5 h-5 text-emerald-400/70" />
           </div>

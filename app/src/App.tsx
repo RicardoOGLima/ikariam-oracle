@@ -122,6 +122,9 @@ export function App() {
         const acc: AccountSnapshot = {
           gold: snap.gold ?? prevAcc?.gold ?? null,
           goldNet: snap.goldNet ?? prevAcc?.goldNet ?? null,
+          goldIncome: snap.goldIncome ?? prevAcc?.goldIncome ?? null,
+          goldScientists: snap.goldScientists ?? prevAcc?.goldScientists ?? null,
+          goldUpkeep: snap.goldUpkeep ?? prevAcc?.goldUpkeep ?? null,
           researchPointsPerHour:
             snap.researchPointsPerHour ?? prevAcc?.researchPointsPerHour ?? null,
           researches: mergedResearches,
@@ -267,7 +270,7 @@ export function App() {
               IKARIAM ORACLE
             </div>
             <div className="text-[10px] text-slate-400 tracking-wide">
-              v0.3.0 · Ikariam v17.7.0
+              v0.3.1 · Ikariam v17.7.0
             </div>
           </div>
         </div>

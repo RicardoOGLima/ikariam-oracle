@@ -17,6 +17,9 @@ export interface CityBuilding {
 export interface AccountSnapshot {
   gold: number | null;
   goldNet: number | null;
+  goldIncome?: number | null;
+  goldScientists?: number | null;
+  goldUpkeep?: number | null;
   researchPointsPerHour: number | null;
   researches: string[];
   observedAt: string;
@@ -121,6 +124,9 @@ export interface GameScreenSnapshot {
   cityName: string | null;
   gold: number | null;
   goldNet?: number | null;
+  goldIncome?: number | null;
+  goldScientists?: number | null;
+  goldUpkeep?: number | null;
   warehouseCapacity?: number | null;
   resources: {
     wood: number | null;

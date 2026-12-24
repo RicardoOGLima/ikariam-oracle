@@ -104,7 +104,15 @@ const PASSIVE_READ_JS: &str = r#"(function(){
     var cityId = null;
     var cityName = txt('#js_citySelectContainer .dropDownButton');
     var gold = num('#js_GlobalMenu_gold');
-    var goldNet = num('#js_GlobalMenu_gold_Calculation');
+    var goldNet = null;
+    var calcTxt = txt('#js_GlobalMenu_gold_Calculation');
+    if (calcTxt && calcTxt.indexOf('%') === -1) {
+      var parsedCalc = parseFloat(calcTxt.replace(/[^\d.,-]/g, '').replace(',', '.'));
+      if (!isNaN(parsedCalc)) goldNet = Math.round(parsedCalc);
+    }
+    var goldIncome = null;
+    var goldScientists = null;
+    var goldUpkeep = null;
     var wood = num('#js_GlobalMenu_wood');
     var wine = num('#js_GlobalMenu_wine');
     var marble = num('#js_GlobalMenu_marble');
@@ -117,9 +125,11 @@ const PASSIVE_READ_JS: &str = r#"(function(){
     var netRates = null;
     var warehouseCap = null;
     if (m) {
-      if (typeof m.income === 'number' && goldNet === null) {
-        var upkeep = (typeof m.upkeep === 'number' ? m.upkeep : 0) + (typeof m.scientistsUpkeep === 'number' ? m.scientistsUpkeep : 0);
-        goldNet = Math.round(m.income - upkeep);
+      if (typeof m.income === 'number') goldIncome = Math.round(m.income);
+      if (typeof m.scientistsUpkeep === 'number') goldScientists = Math.round(m.scientistsUpkeep);
+      if (typeof m.upkeep === 'number') goldUpkeep = Math.round(m.upkeep);
+      if (goldNet === null && goldIncome !== null) {
+        goldNet = Math.round(goldIncome - (goldScientists || 0) - (goldUpkeep || 0));
       }
       if (m.maxResources && typeof m.maxResources.resource === 'number') {
         warehouseCap = Math.round(m.maxResources.resource);
@@ -189,6 +199,9 @@ const PASSIVE_READ_JS: &str = r#"(function(){
       cityName: cityName,
       gold: gold,
       goldNet: goldNet,
+      goldIncome: goldIncome,
+      goldScientists: goldScientists,
+      goldUpkeep: goldUpkeep,
       warehouseCapacity: warehouseCap,
       resources: { wood: wood, wine: wine, marble: marble, crystal: crystal, sulphur: sulphur },
       netRates: netRates,

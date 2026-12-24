@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { Coins, Wine, Target, Ship, Shield } from "lucide-react";
+import { Coins, Wine, Target, Ship, Shield, Download } from "lucide-react";
+import { AccountSnapshot, CityRecord } from "../engines/empire";
 import {
   EMPTY_RESOURCES,
   ResourceKey,
@@ -93,6 +94,37 @@ export function EconomyView() {
   const [wall, setWall] = useState(8);
   const [port, setPort] = useState(12);
   const [shipyard, setShipyard] = useState(10);
+  const [pulledMsg, setPulledMsg] = useState<string | null>(null);
+
+  function pullFromEmpire() {
+    try {
+      const citiesRaw = localStorage.getItem("oracle_real_cities_v1");
+      const accRaw = localStorage.getItem("oracle_account_v1");
+      const cities: CityRecord[] = citiesRaw ? JSON.parse(citiesRaw) : [];
+      const acc: AccountSnapshot | null = accRaw ? JSON.parse(accRaw) : null;
+
+      if (acc) {
+        if (acc.gold !== null) setGoldBal(acc.gold);
+        if (acc.goldScientists != null) setScientists(Math.round(Math.abs(acc.goldScientists) / 6));
+        if (acc.goldUpkeep != null) setUpkeep(Math.abs(acc.goldUpkeep));
+      }
+      if (cities.length > 0) {
+        const totalFree = cities.reduce((s, c) => s + (c.citizens ?? 0), 0);
+        if (totalFree > 0) setFreeCit(totalFree);
+        const first = cities[0];
+        setWineStock(first.stock.wine);
+        setWineNet(first.netPerHour.wine);
+        setGoalStock(first.stock);
+        setGoalNet(first.netPerHour);
+        setTh(first.townHallLevel);
+        setWall(first.wallLevel);
+        setPulledMsg(`Dados carregados de ${cities.length} cidade(s)!`);
+        setTimeout(() => setPulledMsg(null), 3000);
+      }
+    } catch {
+      // ignora
+    }
+  }
 
   const updateVec = (
     setter: React.Dispatch<React.SetStateAction<ResourceVector>>,
@@ -109,7 +141,7 @@ export function EconomyView() {
       transition={{ duration: 0.2 }}
       className="flex-1 h-full overflow-y-auto px-6 py-5 space-y-5"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
             <Coins className="w-5 h-5 text-amber-400" />
@@ -121,9 +153,18 @@ export function EconomyView() {
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Calculadoras e projeções com premissas explícitas — úteis mesmo sem cadastrar cidades.
+            Calculadoras e projeções com premissas explícitas — puxe os números reais do Império em 1 clique para simular cenários.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={pullFromEmpire}
+          className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs text-amber-200 flex items-center gap-1.5 cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5" />
+          {pulledMsg || "Puxar dados do Império"}
+        </button>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
@@ -254,9 +295,8 @@ export function EconomyView() {
             <div>
               <div className="text-[10px] text-slate-400">Saldo líquido / h</div>
               <div
-                className={`font-semibold tabular-nums mt-0.5 ${
-                  gold.netGoldPerHour >= 0 ? "text-emerald-300" : "text-rose-300"
-                }`}
+                className={`font-semibold tabular-nums mt-0.5 ${gold.netGoldPerHour >= 0 ? "text-emerald-300" : "text-rose-300"
+                  }`}
               >
                 {gold.netGoldPerHour >= 0 ? "+" : ""}
                 {gold.netGoldPerHour.toLocaleString("pt-BR")}/h
@@ -359,8 +399,8 @@ export function EconomyView() {
                       {st.missing === 0
                         ? "Pronto"
                         : st.hoursToReady === null
-                        ? "Sem renda"
-                        : `${st.hoursToReady.toFixed(1)}h`}
+                          ? "Sem renda"
+                          : `${st.hoursToReady.toFixed(1)}h`}
                     </td>
                   </tr>
                 );
@@ -375,8 +415,8 @@ export function EconomyView() {
             {goal.status === "READY_NOW"
               ? "Pronto para iniciar agora!"
               : goal.status === "BLOCKED_NO_INCOME"
-              ? `Bloqueado (${RESOURCE_LABELS[goal.bottleneckResource!]} sem produção positiva)`
-              : `${goal.estimatedWaitHours!.toFixed(1)} h (${(goal.estimatedWaitHours! / 24).toFixed(1)} dias)`}
+                ? `Bloqueado (${RESOURCE_LABELS[goal.bottleneckResource!]} sem produção positiva)`
+                : `${goal.estimatedWaitHours!.toFixed(1)} h (${(goal.estimatedWaitHours! / 24).toFixed(1)} dias)`}
           </span>
         </div>
       </div>
