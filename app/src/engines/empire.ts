@@ -7,6 +7,21 @@ import { ResourceKey, ResourceVector } from "./economy";
 
 export type DataQuality = "OBSERVED" | "ESTIMATED" | "UNKNOWN" | "DEMO";
 
+export interface CityBuilding {
+  position: number;
+  buildingType: string | null;
+  title: string | null;
+  level: number;
+}
+
+export interface AccountSnapshot {
+  gold: number | null;
+  goldNet: number | null;
+  researchPointsPerHour: number | null;
+  researches: string[];
+  observedAt: string;
+}
+
 export interface CityRecord {
   id: string;
   name: string;
@@ -20,6 +35,9 @@ export interface CityRecord {
   palaceLevel: number;         // usado na capital
   governorLevel: number;       // usado nas colônias
   isCapital: boolean;
+  citizens?: number | null;
+  population?: number | null;
+  buildings?: CityBuilding[];
   stock: ResourceVector;
   netPerHour: ResourceVector;
 }
@@ -102,6 +120,8 @@ export interface GameScreenSnapshot {
   cityId: string | null;
   cityName: string | null;
   gold: number | null;
+  goldNet?: number | null;
+  warehouseCapacity?: number | null;
   resources: {
     wood: number | null;
     wine: number | null;
@@ -113,7 +133,9 @@ export interface GameScreenSnapshot {
   allCities?: Array<{ id: string; name: string; tradegood: string | null; coords: string | null }>;
   citizens: number | null;
   population: number | null;
-  buildings: Array<{ position: number; title: string | null; level: number }>;
+  buildings: CityBuilding[];
+  researches?: string[];
+  researchPointsPerHour?: number | null;
 }
 
 function mapTradegood(tg: string | null): Exclude<ResourceKey, "wood"> {
@@ -165,12 +187,15 @@ export function upsertCityFromSnapshot(
   const id = snap.cityId ? `ik-${snap.host}-${snap.cityId}` : `ik-${snap.host}-${snap.cityName ?? "cidade"}`;
   const idx = realOnly.findIndex((c) => c.id === id);
 
-  const findBuildingLevel = (pattern: RegExp, fallback: number): number => {
+  const findBuildingLevel = (typeName: string, pattern: RegExp, fallback: number): number => {
+    const byType = snap.buildings.find((b) => b.buildingType === typeName);
+    if (byType) return byType.level;
     const match = snap.buildings.find((b) => b.title && pattern.test(b.title));
     return match ? match.level : fallback;
   };
 
   const prev = idx >= 0 ? realOnly[idx] : null;
+  const palaceLvl = findBuildingLevel("palace", /pal[aá]cio|palace/i, prev?.palaceLevel ?? 0);
   const next: CityRecord = {
     id,
     name: snap.cityName?.trim() || prev?.name || "Cidade",
@@ -178,12 +203,15 @@ export function upsertCityFromSnapshot(
     quality: "OBSERVED",
     isDemo: false,
     observedAt: now,
-    townHallLevel: findBuildingLevel(/c[aâ]mara|town hall/i, prev?.townHallLevel ?? 1),
-    wallLevel: findBuildingLevel(/muralha|town wall/i, prev?.wallLevel ?? 0),
-    warehouseCapacity: prev?.warehouseCapacity ?? 50000,
-    palaceLevel: findBuildingLevel(/pal[aá]cio|palace/i, prev?.palaceLevel ?? 0),
-    governorLevel: findBuildingLevel(/governador|governor/i, prev?.governorLevel ?? 0),
-    isCapital: prev?.isCapital ?? findBuildingLevel(/pal[aá]cio|palace/i, 0) > 0,
+    townHallLevel: findBuildingLevel("townHall", /c[aâ]mara|town hall/i, prev?.townHallLevel ?? 1),
+    wallLevel: findBuildingLevel("wall", /muralha|town wall/i, prev?.wallLevel ?? 0),
+    warehouseCapacity: snap.warehouseCapacity ?? prev?.warehouseCapacity ?? 50000,
+    palaceLevel: palaceLvl,
+    governorLevel: findBuildingLevel("governorResidence", /governador|governor/i, prev?.governorLevel ?? 0),
+    isCapital: prev?.isCapital ?? palaceLvl > 0,
+    citizens: snap.citizens ?? prev?.citizens ?? null,
+    population: snap.population ?? prev?.population ?? null,
+    buildings: snap.buildings.length > 0 ? snap.buildings : prev?.buildings,
     stock: {
       wood: snap.resources.wood ?? prev?.stock.wood ?? 0,
       wine: snap.resources.wine ?? prev?.stock.wine ?? 0,

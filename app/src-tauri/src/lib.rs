@@ -104,6 +104,7 @@ const PASSIVE_READ_JS: &str = r#"(function(){
     var cityId = null;
     var cityName = txt('#js_citySelectContainer .dropDownButton');
     var gold = num('#js_GlobalMenu_gold');
+    var goldNet = num('#js_GlobalMenu_gold_Calculation');
     var wood = num('#js_GlobalMenu_wood');
     var wine = num('#js_GlobalMenu_wine');
     var marble = num('#js_GlobalMenu_marble');
@@ -114,38 +115,48 @@ const PASSIVE_READ_JS: &str = r#"(function(){
     var m = (typeof ikariam !== 'undefined' && ikariam && ikariam.model) ? ikariam.model : null;
     var allCities = [];
     var netRates = null;
-    if (m && m.relatedCityData) {
-      if (m.relatedCityData.selectedCity) {
-        var cid = m.relatedCityData.selectedCity;
-        cityId = String(cid);
-        if (m.relatedCityData[cid] && m.relatedCityData[cid].name) {
-          cityName = String(m.relatedCityData[cid].name);
+    var warehouseCap = null;
+    if (m) {
+      if (typeof m.income === 'number' && goldNet === null) {
+        var upkeep = (typeof m.upkeep === 'number' ? m.upkeep : 0) + (typeof m.scientistsUpkeep === 'number' ? m.scientistsUpkeep : 0);
+        goldNet = Math.round(m.income - upkeep);
+      }
+      if (m.maxResources && typeof m.maxResources.resource === 'number') {
+        warehouseCap = Math.round(m.maxResources.resource);
+      }
+      if (m.relatedCityData) {
+        if (m.relatedCityData.selectedCity) {
+          var cid = m.relatedCityData.selectedCity;
+          cityId = String(cid);
+          if (m.relatedCityData[cid] && m.relatedCityData[cid].name) {
+            cityName = String(m.relatedCityData[cid].name);
+          }
+        }
+        var keys = Object.keys(m.relatedCityData);
+        for (var k = 0; k < keys.length; k++) {
+          var item = m.relatedCityData[keys[k]];
+          if (item && typeof item === 'object' && item.id && item.name && item.relationship === 'ownCity') {
+            allCities.push({
+              id: String(item.id),
+              name: String(item.name),
+              tradegood: item.tradegood ? String(item.tradegood) : null,
+              coords: item.coords ? String(item.coords) : null
+            });
+          }
         }
       }
-      var keys = Object.keys(m.relatedCityData);
-      for (var k = 0; k < keys.length; k++) {
-        var item = m.relatedCityData[keys[k]];
-        if (item && typeof item === 'object' && item.id && item.name && item.relationship === 'ownCity') {
-          allCities.push({
-            id: String(item.id),
-            name: String(item.name),
-            tradegood: item.tradegood ? String(item.tradegood) : null,
-            coords: item.coords ? String(item.coords) : null
-          });
-        }
+      if (typeof m.resourceProduction === 'number' || typeof m.producedTradegood === 'number') {
+        var tg = m.producedTradegood ? Math.round(m.producedTradegood * 3600) : 0;
+        var wd = m.resourceProduction ? Math.round(m.resourceProduction * 3600) : 0;
+        var wineUse = m.wineSpendings ? Math.round(m.wineSpendings) : 0;
+        netRates = {
+          wood: wd,
+          wine: (m.tradegoodTarget === '1' ? tg : 0) - wineUse,
+          marble: m.tradegoodTarget === '2' ? tg : 0,
+          crystal: m.tradegoodTarget === '3' ? tg : 0,
+          sulphur: m.tradegoodTarget === '4' ? tg : 0
+        };
       }
-    }
-    if (m && (typeof m.resourceProduction === 'number' || typeof m.producedTradegood === 'number')) {
-      var tg = m.producedTradegood ? Math.round(m.producedTradegood * 3600) : 0;
-      var wd = m.resourceProduction ? Math.round(m.resourceProduction * 3600) : 0;
-      var wineUse = m.wineSpendings ? Math.round(m.wineSpendings) : 0;
-      netRates = {
-        wood: wd,
-        wine: (m.tradegoodTarget === '1' ? tg : 0) - wineUse,
-        marble: m.tradegoodTarget === '2' ? tg : 0,
-        crystal: m.tradegoodTarget === '3' ? tg : 0,
-        sulphur: m.tradegoodTarget === '4' ? tg : 0
-      };
     }
     var buildings = [];
     var locs = document.querySelectorAll('#locations .building');
@@ -155,25 +166,38 @@ const PASSIVE_READ_JS: &str = r#"(function(){
       var lvlMatch = cls.match(/level(\d+)/);
       var posMatch = (b.id || '').match(/position(\d+)/);
       var titleEl = b.querySelector('a[title]');
+      var typeMatch = cls.match(/\b(townHall|academy|warehouse|depot|tavern|palace|governorResidence|barracks|shipyard|wall|workshop|carpenter|forester|stonemason|winegrower|alchemist|optician|fireworker|port|branchOffice|embassy|museum|safehouse|temple|pirateFortress|shrine)\b/);
       if (lvlMatch) {
         buildings.push({
           position: posMatch ? parseInt(posMatch[1], 10) : i,
+          buildingType: typeMatch ? typeMatch[1] : null,
           title: titleEl ? titleEl.getAttribute('title') : cls,
           level: parseInt(lvlMatch[1], 10)
         });
       }
     }
+    var researches = [];
+    var resEls = document.querySelectorAll('#researchAdvisor .researchType, .researchInfo .researchName, #js_ResearchAdvisorCurrResearchName');
+    for (var r = 0; r < resEls.length; r++) {
+      var rt = (resEls[r].textContent || '').trim();
+      if (rt) researches.push(rt);
+    }
+    var researchPointsPerHour = num('#js_GlobalMenu_research');
     return {
       host: location.host,
       cityId: cityId,
       cityName: cityName,
       gold: gold,
+      goldNet: goldNet,
+      warehouseCapacity: warehouseCap,
       resources: { wood: wood, wine: wine, marble: marble, crystal: crystal, sulphur: sulphur },
       netRates: netRates,
       allCities: allCities,
       citizens: citizens,
       population: population,
-      buildings: buildings
+      buildings: buildings,
+      researches: researches,
+      researchPointsPerHour: researchPointsPerHour
     };
   } catch (e) {
     return null;

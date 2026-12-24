@@ -31,6 +31,7 @@ import { EconomyView } from "./components/EconomyView";
 import { EmpireView } from "./components/EmpireView";
 import { DiaryView } from "./components/DiaryView";
 import {
+  AccountSnapshot,
   CityRecord,
   GameScreenSnapshot,
   upsertCityFromSnapshot,
@@ -112,6 +113,21 @@ export function App() {
         const current: CityRecord[] = raw ? JSON.parse(raw) : [];
         const updated = upsertCityFromSnapshot(Array.isArray(current) ? current : [], snap);
         localStorage.setItem("oracle_real_cities_v1", JSON.stringify(updated));
+
+        const prevAccRaw = localStorage.getItem("oracle_account_v1");
+        const prevAcc: AccountSnapshot | null = prevAccRaw ? JSON.parse(prevAccRaw) : null;
+        const mergedResearches = Array.from(
+          new Set([...(prevAcc?.researches ?? []), ...(snap.researches ?? [])]),
+        );
+        const acc: AccountSnapshot = {
+          gold: snap.gold ?? prevAcc?.gold ?? null,
+          goldNet: snap.goldNet ?? prevAcc?.goldNet ?? null,
+          researchPointsPerHour:
+            snap.researchPointsPerHour ?? prevAcc?.researchPointsPerHour ?? null,
+          researches: mergedResearches,
+          observedAt: new Date().toISOString(),
+        };
+        localStorage.setItem("oracle_account_v1", JSON.stringify(acc));
       } catch {
         // ignora erro de storage
       }
@@ -251,7 +267,7 @@ export function App() {
               IKARIAM ORACLE
             </div>
             <div className="text-[10px] text-slate-400 tracking-wide">
-              v0.2.0 · Ikariam v17.7.0
+              v0.3.0 · Ikariam v17.7.0
             </div>
           </div>
         </div>

@@ -8,8 +8,14 @@ import {
   ClipboardPaste,
   Check,
   Sparkles,
+  Coins,
+  Users,
+  FlaskConical,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
+  AccountSnapshot,
   CityRecord,
   DEMO_CITIES,
   parseResourcePaste,
@@ -30,8 +36,19 @@ function loadRealCities(): CityRecord[] {
   }
 }
 
+function loadAccount(): AccountSnapshot | null {
+  try {
+    const raw = localStorage.getItem("oracle_account_v1");
+    return raw ? (JSON.parse(raw) as AccountSnapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function EmpireView() {
   const [realCities, setRealCities] = useState<CityRecord[]>(loadRealCities);
+  const [account] = useState<AccountSnapshot | null>(loadAccount);
+  const [expandedCityId, setExpandedCityId] = useState<string | null>(null);
   const [showDemo, setShowDemo] = useState<boolean>(() => loadRealCities().length === 0);
 
   // Formulário de nova cidade / colar texto
@@ -137,6 +154,47 @@ export function EmpireView() {
         )}
       </div>
 
+      {/* Indicadores globais da conta (Ouro, Receita/h, Pesquisa/h) */}
+      {account && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="rounded-xl bg-[#0C1427] border border-amber-500/20 p-3 flex items-center justify-between">
+            <div>
+              <div className="text-[10px] text-slate-400">Ouro Global</div>
+              <div className="text-base font-bold text-amber-200 tabular-nums">
+                {account.gold !== null ? account.gold.toLocaleString("pt-BR") : "—"}
+              </div>
+            </div>
+            <Coins className="w-5 h-5 text-amber-400/80" />
+          </div>
+          <div className="rounded-xl bg-[#0C1427] border border-white/8 p-3 flex items-center justify-between">
+            <div>
+              <div className="text-[10px] text-slate-400">Receita / Despesa</div>
+              <div
+                className={`text-base font-bold tabular-nums ${
+                  (account.goldNet ?? 0) >= 0 ? "text-emerald-300" : "text-rose-300"
+                }`}
+              >
+                {account.goldNet !== null
+                  ? `${account.goldNet >= 0 ? "+" : ""}${account.goldNet.toLocaleString("pt-BR")}/h`
+                  : "—"}
+              </div>
+            </div>
+            <Users className="w-5 h-5 text-emerald-400/70" />
+          </div>
+          <div className="rounded-xl bg-[#0C1427] border border-white/8 p-3 flex items-center justify-between">
+            <div>
+              <div className="text-[10px] text-slate-400">Pesquisa / h</div>
+              <div className="text-base font-bold text-sky-300 tabular-nums">
+                {account.researchPointsPerHour !== null
+                  ? `${account.researchPointsPerHour.toLocaleString("pt-BR")}/h`
+                  : `${account.researches.length} obs.`}
+              </div>
+            </div>
+            <FlaskConical className="w-5 h-5 text-sky-400/80" />
+          </div>
+        </div>
+      )}
+
       {/* Totais consolidados */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
         <div className="rounded-xl bg-[#0C1427] border border-white/8 p-3">
@@ -189,56 +247,116 @@ export function EmpireView() {
             <tr>
               <th className="px-4 py-2.5">Cidade</th>
               <th className="px-3 py-2.5">Câmara</th>
+              <th className="px-3 py-2.5">Pop. (livres/tot)</th>
               <th className="px-3 py-2.5 text-right">Madeira</th>
               <th className="px-3 py-2.5 text-right">Vinho</th>
               <th className="px-3 py-2.5 text-right">Mármore</th>
               <th className="px-3 py-2.5 text-right">Cristal</th>
               <th className="px-3 py-2.5 text-right">Enxofre</th>
-              <th className="px-3 py-2.5 text-right">Ação</th>
+              <th className="px-3 py-2.5 text-right">Ações</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
             {activeCities.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
                   Nenhuma cidade cadastrada ainda. Adicione abaixo ou cole os recursos do jogo.
                 </td>
               </tr>
             ) : (
-              activeCities.map((c) => (
-                <tr key={c.id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-2.5 font-medium text-slate-100">
-                    {c.name}
-                    {c.isCapital && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
-                        Capital
-                      </span>
+              activeCities.map((c) => {
+                const expanded = expandedCityId === c.id;
+                return (
+                  <>
+                    <tr key={c.id} className="hover:bg-white/[0.02]">
+                      <td className="px-4 py-2.5 font-medium text-slate-100">
+                        {c.name}
+                        {c.isCapital && (
+                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
+                            Capital
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-300">Nv. {c.townHallLevel}</td>
+                      <td className="px-3 py-2.5 text-slate-300 tabular-nums">
+                        {c.citizens != null || c.population != null
+                          ? `${c.citizens ?? "?"} / ${c.population ?? "?"}`
+                          : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.wood.toLocaleString("pt-BR")}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.wine.toLocaleString("pt-BR")}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.marble.toLocaleString("pt-BR")}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.crystal.toLocaleString("pt-BR")}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.sulphur.toLocaleString("pt-BR")}</td>
+                      <td className="px-3 py-2.5 text-right space-x-1">
+                        {c.buildings && c.buildings.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedCityId(expanded ? null : c.id)}
+                            className="p-1 text-amber-300 hover:text-amber-200 cursor-pointer"
+                            title="Ver edifícios observados"
+                          >
+                            {expanded ? <ChevronUp className="w-3.5 h-3.5 inline" /> : <ChevronDown className="w-3.5 h-3.5 inline" />}
+                          </button>
+                        )}
+                        {!c.isDemo && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCity(c.id)}
+                            className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
+                            title="Remover cidade"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 inline" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {expanded && c.buildings && (
+                      <tr key={`${c.id}-bld`} className="bg-[#070B16]/70">
+                        <td colSpan={9} className="px-4 py-2.5">
+                          <div className="text-[10px] text-slate-400 mb-1.5">
+                            Edifícios observados (Cap. armazém: {c.warehouseCapacity.toLocaleString("pt-BR")})
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {c.buildings.map((b, i) => (
+                              <span
+                                key={`${c.id}-${b.position}-${i}`}
+                                className="text-[11px] px-2 py-0.5 rounded bg-[#0E162B] border border-white/8 text-slate-200"
+                              >
+                                {b.title || b.buildingType || "Edifício"} <strong>Nv.{b.level}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-300">Nv. {c.townHallLevel}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.wood.toLocaleString("pt-BR")}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.wine.toLocaleString("pt-BR")}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.marble.toLocaleString("pt-BR")}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.crystal.toLocaleString("pt-BR")}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.sulphur.toLocaleString("pt-BR")}</td>
-                  <td className="px-3 py-2.5 text-right">
-                    {!c.isDemo && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCity(c.id)}
-                        className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
-                        title="Remover cidade"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))
+                  </>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
+
+      {/* Pesquisas observadas */}
+      {account && account.researches.length > 0 && (
+        <div className="rounded-xl bg-[#0C1427] border border-white/8 p-4 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-sky-300">
+            <FlaskConical className="w-4 h-4" />
+            Pesquisas observadas na tela ({account.researches.length})
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {account.researches.map((r) => (
+              <span
+                key={r}
+                className="text-[11px] px-2 py-0.5 rounded bg-[#070B16] border border-white/8 text-slate-300"
+              >
+                {r}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Cadastro rápido + Importação por colar texto */}
       <div className="rounded-xl bg-[#0C1427] border border-amber-500/20 p-4 space-y-3">

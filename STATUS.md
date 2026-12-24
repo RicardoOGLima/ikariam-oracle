@@ -20,7 +20,8 @@
 | v0.0 Spike: janela jogo + painel | DONE | Login, lobby oculto e abertura do mundo Athena (v17.7.0) validados na mesma janela |
 | v0.1.0 "Presente" | DONE | Simulador terrestre, calculadoras econômicas, cidades, leitor passivo e auto-update GitHub |
 | v0.2.0 "Marítimo & Diário" | DONE | Simulador marítimo (11 navios), Diário de Guerra (Previsto × Real + WAPE), leitor passivo expandido (todas as cidades + taxas) |
-| v0.3 "Inteligência & Persistência" | NOT_STARTED | Banco SQLite local com histórico e backup em 1 clique + calibração com relatórios reais |
+| v0.3.0 "Telemetria Passiva Completa" | DONE | População, receita/h, capacidade de armazém, lista completa de edifícios por cidade, pesquisas e pontos de pesquisa/h |
+| v0.4 "SQLite & Backup" | NOT_STARTED | Banco SQLite local com histórico e backup em 1 clique + calibração com relatórios reais |
 
 ## Testes
 
@@ -28,7 +29,7 @@
 |---|---|---|
 | Testes unitários (`npm test` / Vitest) | PASS | 15/15 testes passando (`economy.test.ts`: 7, `battleLand.test.ts`: 4, `v02.test.ts`: 4) |
 | Build do frontend (`npm run build`) | PASS | `tsc && vite build` sem erros (`dist/` gerado) |
-| Instalador NSIS assinado v0.2.0 (`npx tauri build`) | PASS | `Ikariam Oracle_0.2.0_x64-setup.exe` (2,73 MiB) + `.sig` gerados |
+| Instalador NSIS assinado v0.3.0 (`npx tauri build`) | PASS | `Ikariam Oracle_0.3.0_x64-setup.exe` (2,74 MiB) + `.sig` gerados |
 | Webview do jogo + SetNewWindow | PASS | Lobby oculto + mundo Athena (`v17.7.0`) na mesma janela |
 | Validação do simulador contra relatórios reais | NOT_TESTED | Aguardando amostras reais do usuário |
 
