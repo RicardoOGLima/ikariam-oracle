@@ -29,6 +29,7 @@ import { NavTab, SectionPreview } from "./components/SectionPreview";
 import { BattleLabView } from "./components/BattleLabView";
 import { EconomyView } from "./components/EconomyView";
 import { EmpireView } from "./components/EmpireView";
+import { DiaryView } from "./components/DiaryView";
 import {
   CityRecord,
   GameScreenSnapshot,
@@ -250,7 +251,7 @@ export function App() {
               IKARIAM ORACLE
             </div>
             <div className="text-[10px] text-slate-400 tracking-wide">
-              v0.1.0 · Ikariam v17.7.0
+              v0.2.0 · Ikariam v17.7.0
             </div>
           </div>
         </div>
@@ -478,6 +479,8 @@ export function App() {
               <EconomyView key="economia" />
             ) : activeTab === "simulador" ? (
               <BattleLabView key="simulador" />
+            ) : activeTab === "diario" ? (
+              <DiaryView key="diario" />
             ) : (
               <SectionPreview
                 key={activeTab}

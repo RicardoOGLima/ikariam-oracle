@@ -112,12 +112,40 @@ const PASSIVE_READ_JS: &str = r#"(function(){
     var citizens = num('#js_GlobalMenu_citizens');
     var population = num('#js_GlobalMenu_population');
     var m = (typeof ikariam !== 'undefined' && ikariam && ikariam.model) ? ikariam.model : null;
-    if (m && m.relatedCityData && m.relatedCityData.selectedCity) {
-      var cid = m.relatedCityData.selectedCity;
-      cityId = String(cid);
-      if (m.relatedCityData[cid] && m.relatedCityData[cid].name) {
-        cityName = String(m.relatedCityData[cid].name);
+    var allCities = [];
+    var netRates = null;
+    if (m && m.relatedCityData) {
+      if (m.relatedCityData.selectedCity) {
+        var cid = m.relatedCityData.selectedCity;
+        cityId = String(cid);
+        if (m.relatedCityData[cid] && m.relatedCityData[cid].name) {
+          cityName = String(m.relatedCityData[cid].name);
+        }
       }
+      var keys = Object.keys(m.relatedCityData);
+      for (var k = 0; k < keys.length; k++) {
+        var item = m.relatedCityData[keys[k]];
+        if (item && typeof item === 'object' && item.id && item.name && item.relationship === 'ownCity') {
+          allCities.push({
+            id: String(item.id),
+            name: String(item.name),
+            tradegood: item.tradegood ? String(item.tradegood) : null,
+            coords: item.coords ? String(item.coords) : null
+          });
+        }
+      }
+    }
+    if (m && (typeof m.resourceProduction === 'number' || typeof m.producedTradegood === 'number')) {
+      var tg = m.producedTradegood ? Math.round(m.producedTradegood * 3600) : 0;
+      var wd = m.resourceProduction ? Math.round(m.resourceProduction * 3600) : 0;
+      var wineUse = m.wineSpendings ? Math.round(m.wineSpendings) : 0;
+      netRates = {
+        wood: wd,
+        wine: (m.tradegoodTarget === '1' ? tg : 0) - wineUse,
+        marble: m.tradegoodTarget === '2' ? tg : 0,
+        crystal: m.tradegoodTarget === '3' ? tg : 0,
+        sulphur: m.tradegoodTarget === '4' ? tg : 0
+      };
     }
     var buildings = [];
     var locs = document.querySelectorAll('#locations .building');
@@ -141,6 +169,8 @@ const PASSIVE_READ_JS: &str = r#"(function(){
       cityName: cityName,
       gold: gold,
       resources: { wood: wood, wine: wine, marble: marble, crystal: crystal, sulphur: sulphur },
+      netRates: netRates,
+      allCities: allCities,
       citizens: citizens,
       population: population,
       buildings: buildings

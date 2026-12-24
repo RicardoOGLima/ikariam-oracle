@@ -9,6 +9,9 @@ import {
   ChevronDown,
   ChevronUp,
   Coins,
+  Anchor,
+  BookmarkPlus,
+  Check,
 } from "lucide-react";
 import {
   ArmyUnitEntry,
@@ -19,6 +22,14 @@ import {
   getFieldTier,
   simulateLandBattle,
 } from "../engines/battleLand";
+import {
+  SEA_FORGE_PRESETS,
+  SEA_UNITS,
+  SeaForgePresetId,
+  getSeaFieldTier,
+  simulateSeaBattle,
+} from "../engines/battleSea";
+import { SavedPrediction } from "../engines/battleReport";
 
 type UnitDraftMap = Record<string, { count: number; atk: number; def: number }>;
 
@@ -37,6 +48,19 @@ const DEFAULT_DEF: UnitDraftMap = {
   archer: { count: 50, atk: 0, def: 0 },
   catapult: { count: 10, atk: 0, def: 0 },
   cook: { count: 4, atk: 0, def: 0 },
+};
+
+const DEFAULT_SEA_ATK: UnitDraftMap = {
+  steam_ram: { count: 25, atk: 1, def: 1 },
+  mortar_ship: { count: 12, atk: 0, def: 0 },
+  diving_boat: { count: 10, atk: 0, def: 0 },
+  tender: { count: 3, atk: 0, def: 0 },
+};
+
+const DEFAULT_SEA_DEF: UnitDraftMap = {
+  fire_ship: { count: 20, atk: 0, def: 0 },
+  ram_ship: { count: 15, atk: 0, def: 0 },
+  catapult_ship: { count: 8, atk: 0, def: 0 },
 };
 
 function toEntries(map: UnitDraftMap): ArmyUnitEntry[] {
@@ -70,18 +94,26 @@ const OUTCOME_LABEL: Record<LandBattleResult["outcome"], { text: string; cls: st
 };
 
 export function BattleLabView() {
+  const [mode, setMode] = useState<"LAND" | "SEA">("LAND");
   const [townHall, setTownHall] = useState<number>(14);
+  const [portLevel, setPortLevel] = useState<number>(15);
   const [wallLevel, setWallLevel] = useState<number>(8);
   const [maxRounds, setMaxRounds] = useState<number>(50);
   const [atkForge, setAtkForge] = useState<ForgePresetId>("none");
   const [defForge, setDefForge] = useState<ForgePresetId>("none");
+  const [atkSeaForge, setAtkSeaForge] = useState<SeaForgePresetId>("none");
+  const [defSeaForge, setDefSeaForge] = useState<SeaForgePresetId>("none");
   const [atkMap, setAtkMap] = useState<UnitDraftMap>(DEFAULT_ATK);
   const [defMap, setDefMap] = useState<UnitDraftMap>(DEFAULT_DEF);
+  const [seaAtkMap, setSeaAtkMap] = useState<UnitDraftMap>(DEFAULT_SEA_ATK);
+  const [seaDefMap, setSeaDefMap] = useState<UnitDraftMap>(DEFAULT_SEA_DEF);
   const [showRounds, setShowRounds] = useState<boolean>(false);
+  const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
   const tier = useMemo(() => getFieldTier(townHall), [townHall]);
+  const seaTier = useMemo(() => getSeaFieldTier(portLevel), [portLevel]);
 
-  const result = useMemo(
+  const landResult = useMemo(
     () =>
       simulateLandBattle({
         townHallLevel: townHall,
@@ -100,6 +132,55 @@ export function BattleLabView() {
       }),
     [townHall, wallLevel, maxRounds, atkForge, defForge, atkMap, defMap],
   );
+
+  const seaResult = useMemo(
+    () =>
+      simulateSeaBattle({
+        portLevel,
+        maxRounds,
+        attacker: {
+          label: "Frota Atacante",
+          forgePreset: atkSeaForge,
+          units: toEntries(seaAtkMap),
+        },
+        defender: {
+          label: "Frota Defensora",
+          forgePreset: defSeaForge,
+          units: toEntries(seaDefMap),
+        },
+      }),
+    [portLevel, maxRounds, atkSeaForge, defSeaForge, seaAtkMap, seaDefMap],
+  );
+
+  const result = mode === "LAND" ? landResult : { ...seaResult, wallInitialHp: 0, wallRemainingHp: 0 };
+
+  function handleSaveToDiary() {
+    const atkLosses: Record<string, number> = {};
+    const defLosses: Record<string, number> = {};
+    for (const u of result.attacker.units) atkLosses[u.unitId] = u.lost;
+    for (const u of result.defender.units) defLosses[u.unitId] = u.lost;
+
+    const item: SavedPrediction = {
+      id: `pred-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      mode,
+      title: `${mode === "LAND" ? "Terrestre" : "Marítimo"} · ${new Date().toLocaleString("pt-BR")}`,
+      rulesetId: result.rulesetId,
+      predictedWinner: OUTCOME_LABEL[result.outcome].text,
+      attackerPredictedLosses: atkLosses,
+      defenderPredictedLosses: defLosses,
+    };
+
+    try {
+      const raw = localStorage.getItem("oracle_predictions_v1");
+      const list: SavedPrediction[] = raw ? JSON.parse(raw) : [];
+      localStorage.setItem("oracle_predictions_v1", JSON.stringify([item, ...list]));
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2500);
+    } catch {
+      // ignora
+    }
+  }
 
   const updateUnit = (
     setter: React.Dispatch<React.SetStateAction<UnitDraftMap>>,
@@ -132,58 +213,118 @@ export function BattleLabView() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <Swords className="w-5 h-5 text-amber-400" />
+            {mode === "LAND" ? (
+              <Swords className="w-5 h-5 text-amber-400" />
+            ) : (
+              <Anchor className="w-5 h-5 text-sky-400" />
+            )}
             <h1 className="font-[var(--font-display)] text-xl font-bold text-amber-100 tracking-wide">
-              Simulador de Batalha Terrestre
+              Simulador de Batalha {mode === "LAND" ? "Terrestre" : "Marítimo"}
             </h1>
             <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
               EXPERIMENTAL · V{result.gameVersionObserved}
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Estimativa determinística com tabelas pós-Infinite Horizons. Campo atual: {tier.frontSlots}×{tier.frontCap} frente, {tier.flankSlots}×{tier.flankCap} flancos, {tier.rangedSlots}×{tier.rangedCap} longo alcance.
+            {mode === "LAND"
+              ? `Campo terrestre: ${tier.frontSlots}×${tier.frontCap} frente, ${tier.flankSlots}×${tier.flankCap} flancos, ${tier.rangedSlots}×${tier.rangedCap} longo alcance.`
+              : `Campo marítimo: ${seaTier.frontSlots}×${seaTier.frontCap} frente, ${seaTier.flankSlots}×${seaTier.flankCap} flancos, ${seaTier.rangedSlots}×${seaTier.rangedCap} longo alcance.`}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setAtkMap(DEFAULT_ATK);
-            setDefMap(DEFAULT_DEF);
-            setTownHall(14);
-            setWallLevel(8);
-          }}
-          className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Restaurar exemplo
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="flex p-0.5 rounded-lg bg-[#070B16] border border-white/10 text-xs">
+            <button
+              type="button"
+              onClick={() => setMode("LAND")}
+              className={`px-3 py-1 rounded-md cursor-pointer ${
+                mode === "LAND" ? "bg-amber-500/20 text-amber-200 font-semibold" : "text-slate-400"
+              }`}
+            >
+              Terrestre
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("SEA")}
+              className={`px-3 py-1 rounded-md cursor-pointer ${
+                mode === "SEA" ? "bg-sky-500/20 text-sky-200 font-semibold" : "text-slate-400"
+              }`}
+            >
+              Marítimo
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveToDiary}
+            className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs text-amber-200 flex items-center gap-1.5 cursor-pointer"
+          >
+            {savedNotice ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <BookmarkPlus className="w-3.5 h-3.5" />}
+            {savedNotice ? "Salvo no Diário!" : "Salvar no Diário"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (mode === "LAND") {
+                setAtkMap(DEFAULT_ATK);
+                setDefMap(DEFAULT_DEF);
+                setTownHall(14);
+                setWallLevel(8);
+              } else {
+                setSeaAtkMap(DEFAULT_SEA_ATK);
+                setSeaDefMap(DEFAULT_SEA_DEF);
+                setPortLevel(15);
+              }
+            }}
+            className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Exemplo
+          </button>
+        </div>
       </div>
 
       {/* Parâmetros do campo e Forja */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 p-3.5 rounded-xl bg-[#0C1427] border border-white/8">
-        <label className="block">
-          <span className="block text-[11px] text-slate-400 mb-1">Câmara Defensora</span>
-          <input
-            type="number"
-            min={1}
-            max={45}
-            value={townHall}
-            onChange={(e) => setTownHall(Math.max(1, Number(e.target.value) || 1))}
-            className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2.5 py-1.5 text-xs text-slate-100"
-          />
-        </label>
-        <label className="block">
-          <span className="block text-[11px] text-slate-400 mb-1">Muralha</span>
-          <input
-            type="number"
-            min={0}
-            max={45}
-            value={wallLevel}
-            onChange={(e) => setWallLevel(Math.max(0, Number(e.target.value) || 0))}
-            className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2.5 py-1.5 text-xs text-slate-100"
-          />
-        </label>
+        {mode === "LAND" ? (
+          <>
+            <label className="block">
+              <span className="block text-[11px] text-slate-400 mb-1">Câmara Defensora</span>
+              <input
+                type="number"
+                min={1}
+                max={45}
+                value={townHall}
+                onChange={(e) => setTownHall(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2.5 py-1.5 text-xs text-slate-100"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] text-slate-400 mb-1">Muralha</span>
+              <input
+                type="number"
+                min={0}
+                max={45}
+                value={wallLevel}
+                onChange={(e) => setWallLevel(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2.5 py-1.5 text-xs text-slate-100"
+              />
+            </label>
+          </>
+        ) : (
+          <label className="block md:col-span-2">
+            <span className="block text-[11px] text-slate-400 mb-1">Porto / Estaleiro Defensor</span>
+            <input
+              type="number"
+              min={0}
+              max={45}
+              value={portLevel}
+              onChange={(e) => setPortLevel(Math.max(0, Number(e.target.value) || 0))}
+              className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2.5 py-1.5 text-xs text-slate-100"
+            />
+          </label>
+        )}
         <label className="block">
           <span className="block text-[11px] text-slate-400 mb-1">Teto de rodadas</span>
           <input
@@ -199,41 +340,79 @@ export function BattleLabView() {
           <span className="block text-[11px] text-slate-400 mb-1 flex items-center gap-1">
             <Flame className="w-3 h-3 text-amber-400" /> Forja Atacante
           </span>
-          <select
-            value={atkForge}
-            onChange={(e) => setAtkForge(e.target.value as ForgePresetId)}
-            className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2 py-1.5 text-xs text-slate-100"
-          >
-            {Object.entries(FORGE_PRESETS).map(([id, p]) => (
-              <option key={id} value={id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+          {mode === "LAND" ? (
+            <select
+              value={atkForge}
+              onChange={(e) => setAtkForge(e.target.value as ForgePresetId)}
+              className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2 py-1.5 text-xs text-slate-100"
+            >
+              {Object.entries(FORGE_PRESETS).map(([id, p]) => (
+                <option key={id} value={id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <select
+              value={atkSeaForge}
+              onChange={(e) => setAtkSeaForge(e.target.value as SeaForgePresetId)}
+              className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2 py-1.5 text-xs text-slate-100"
+            >
+              {Object.entries(SEA_FORGE_PRESETS).map(([id, p]) => (
+                <option key={id} value={id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          )}
         </label>
         <label className="block">
           <span className="block text-[11px] text-slate-400 mb-1 flex items-center gap-1">
             <Shield className="w-3 h-3 text-sky-400" /> Forja Defensor
           </span>
-          <select
-            value={defForge}
-            onChange={(e) => setDefForge(e.target.value as ForgePresetId)}
-            className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2 py-1.5 text-xs text-slate-100"
-          >
-            {Object.entries(FORGE_PRESETS).map(([id, p]) => (
-              <option key={id} value={id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+          {mode === "LAND" ? (
+            <select
+              value={defForge}
+              onChange={(e) => setDefForge(e.target.value as ForgePresetId)}
+              className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2 py-1.5 text-xs text-slate-100"
+            >
+              {Object.entries(FORGE_PRESETS).map(([id, p]) => (
+                <option key={id} value={id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <select
+              value={defSeaForge}
+              onChange={(e) => setDefSeaForge(e.target.value as SeaForgePresetId)}
+              className="w-full rounded-lg bg-[#070B16] border border-white/10 px-2 py-1.5 text-xs text-slate-100"
+            >
+              {Object.entries(SEA_FORGE_PRESETS).map(([id, p]) => (
+                <option key={id} value={id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          )}
         </label>
       </div>
 
       {/* Composição dos dois lados */}
       <div className="grid lg:grid-cols-2 gap-4">
         {[
-          { title: "Atacante", map: atkMap, setter: setAtkMap, accent: "border-amber-500/20" },
-          { title: "Defensor", map: defMap, setter: setDefMap, accent: "border-sky-500/20" },
+          {
+            title: "Atacante",
+            map: mode === "LAND" ? atkMap : seaAtkMap,
+            setter: mode === "LAND" ? setAtkMap : setSeaAtkMap,
+            accent: "border-amber-500/20",
+          },
+          {
+            title: "Defensor",
+            map: mode === "LAND" ? defMap : seaDefMap,
+            setter: mode === "LAND" ? setDefMap : setSeaDefMap,
+            accent: "border-sky-500/20",
+          },
         ].map((side) => (
           <div
             key={side.title}
@@ -251,7 +430,7 @@ export function BattleLabView() {
             </div>
 
             <div className="max-h-72 overflow-y-auto space-y-1 pr-1">
-              {LAND_UNITS.map((u) => {
+              {(mode === "LAND" ? LAND_UNITS : SEA_UNITS).map((u) => {
                 const val = side.map[u.id] ?? { count: 0, atk: 0, def: 0 };
                 return (
                   <div

@@ -109,23 +109,61 @@ export interface GameScreenSnapshot {
     crystal: number | null;
     sulphur: number | null;
   };
+  netRates?: ResourceVector | null;
+  allCities?: Array<{ id: string; name: string; tradegood: string | null; coords: string | null }>;
   citizens: number | null;
   population: number | null;
   buildings: Array<{ position: number; title: string | null; level: number }>;
 }
 
+function mapTradegood(tg: string | null): Exclude<ResourceKey, "wood"> {
+  if (tg === "1") return "wine";
+  if (tg === "2") return "marble";
+  if (tg === "3") return "crystal";
+  if (tg === "4") return "sulphur";
+  return "wine";
+}
+
 /**
- * Atualiza ou adiciona a cidade observada a partir de uma leitura passiva da tela.
+ * Atualiza ou adiciona a cidade observada (e registra as demais cidades da conta listadas na tela).
  * Nunca sobrescreve dados conhecidos com null; mantém dados DEMO separados.
  */
 export function upsertCityFromSnapshot(
   existing: CityRecord[],
   snap: GameScreenSnapshot,
 ): CityRecord[] {
-  const realOnly = existing.filter((c) => !c.isDemo);
+  let realOnly = existing.filter((c) => !c.isDemo);
+  const now = new Date().toISOString();
+
+  // Garante cadastro leve das outras cidades próprias listadas no seletor
+  if (snap.allCities && snap.allCities.length > 0) {
+    for (const ac of snap.allCities) {
+      const acId = `ik-${snap.host}-city_${ac.id}`;
+      const altId = `ik-${snap.host}-${ac.id}`;
+      const exists = realOnly.some((c) => c.id === acId || c.id === altId);
+      if (!exists) {
+        realOnly.push({
+          id: acId,
+          name: ac.name,
+          luxury: mapTradegood(ac.tradegood),
+          quality: "UNKNOWN",
+          isDemo: false,
+          observedAt: now,
+          townHallLevel: 1,
+          wallLevel: 0,
+          warehouseCapacity: 50000,
+          palaceLevel: 0,
+          governorLevel: 0,
+          isCapital: false,
+          stock: { wood: 0, wine: 0, marble: 0, crystal: 0, sulphur: 0 },
+          netPerHour: { wood: 0, wine: 0, marble: 0, crystal: 0, sulphur: 0 },
+        });
+      }
+    }
+  }
+
   const id = snap.cityId ? `ik-${snap.host}-${snap.cityId}` : `ik-${snap.host}-${snap.cityName ?? "cidade"}`;
   const idx = realOnly.findIndex((c) => c.id === id);
-  const now = new Date().toISOString();
 
   const findBuildingLevel = (pattern: RegExp, fallback: number): number => {
     const match = snap.buildings.find((b) => b.title && pattern.test(b.title));
@@ -153,7 +191,7 @@ export function upsertCityFromSnapshot(
       crystal: snap.resources.crystal ?? prev?.stock.crystal ?? 0,
       sulphur: snap.resources.sulphur ?? prev?.stock.sulphur ?? 0,
     },
-    netPerHour: prev?.netPerHour ?? { wood: 0, wine: 0, marble: 0, crystal: 0, sulphur: 0 },
+    netPerHour: snap.netRates ?? prev?.netPerHour ?? { wood: 0, wine: 0, marble: 0, crystal: 0, sulphur: 0 },
   };
 
   if (idx >= 0) {
