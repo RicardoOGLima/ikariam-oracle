@@ -1,0 +1,42 @@
+name: Release Ikariam Oracle
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install & Test
+        working-directory: app
+        run: |
+          npm ci
+          npm test
+
+      - name: Build & Publish Tauri Installer
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        with:
+          projectPath: app
+          tagName: v__VERSION__
+          releaseName: "Ikariam Oracle v__VERSION__"
+          releaseBody: "Instalador Windows (NSIS) com atualização automática."
+          releaseDraft: false
+          prerelease: false

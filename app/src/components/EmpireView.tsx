@@ -1,0 +1,339 @@
+import { useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
+import {
+  Landmark,
+  Plus,
+  Trash2,
+  AlertTriangle,
+  ClipboardPaste,
+  Check,
+  Sparkles,
+} from "lucide-react";
+import {
+  CityRecord,
+  DEMO_CITIES,
+  parseResourcePaste,
+  summarizeEmpire,
+} from "../engines/empire";
+import { EMPTY_RESOURCES, ResourceKey } from "../engines/economy";
+
+const STORAGE_KEY = "oracle_real_cities_v1";
+
+function loadRealCities(): CityRecord[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as CityRecord[];
+    return Array.isArray(parsed) ? parsed.filter((c) => !c.isDemo) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function EmpireView() {
+  const [realCities, setRealCities] = useState<CityRecord[]>(loadRealCities);
+  const [showDemo, setShowDemo] = useState<boolean>(() => loadRealCities().length === 0);
+
+  // Formulário de nova cidade / colar texto
+  const [newName, setNewName] = useState("");
+  const [newLuxury, setNewLuxury] = useState<Exclude<ResourceKey, "wood">>("wine");
+  const [newTh, setNewTh] = useState(10);
+  const [isCapital, setIsCapital] = useState(false);
+  const [palaceOrGov, setPalaceOrGov] = useState(1);
+  const [pasteText, setPasteText] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(realCities));
+    } catch {
+      // ignora erro de storage
+    }
+  }, [realCities]);
+
+  const activeCities = showDemo && realCities.length === 0 ? DEMO_CITIES : realCities;
+  const summary = useMemo(() => summarizeEmpire(activeCities), [activeCities]);
+  const pastePreview = useMemo(
+    () => (pasteText.trim() ? parseResourcePaste(pasteText) : null),
+    [pasteText],
+  );
+
+  function handleAddCity() {
+    const name = newName.trim() || `Cidade ${realCities.length + 1}`;
+    const s = pastePreview?.suggestedStock ?? {};
+    const city: CityRecord = {
+      id: `city-${Date.now()}`,
+      name,
+      luxury: newLuxury,
+      quality: "OBSERVED",
+      isDemo: false,
+      observedAt: new Date().toISOString(),
+      townHallLevel: Math.max(1, newTh),
+      wallLevel: 0,
+      warehouseCapacity: 50000,
+      palaceLevel: isCapital ? palaceOrGov : 0,
+      governorLevel: isCapital ? 0 : palaceOrGov,
+      isCapital,
+      stock: {
+        ...EMPTY_RESOURCES,
+        wood: s.wood ?? 0,
+        wine: s.wine ?? 0,
+        marble: s.marble ?? 0,
+        crystal: s.crystal ?? 0,
+        sulphur: s.sulphur ?? 0,
+      },
+      netPerHour: { ...EMPTY_RESOURCES },
+    };
+
+    setRealCities((prev) => [...prev, city]);
+    setShowDemo(false);
+    setNewName("");
+    setPasteText("");
+  }
+
+  function handleDeleteCity(id: string) {
+    setRealCities((prev) => prev.filter((c) => c.id !== id));
+  }
+
+  const isViewingDemo = showDemo && realCities.length === 0;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className="flex-1 h-full overflow-y-auto px-6 py-5 space-y-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <Landmark className="w-5 h-5 text-amber-400" />
+            <h1 className="font-[var(--font-display)] text-xl font-bold text-amber-100 tracking-wide">
+              Visão do Império
+            </h1>
+            {isViewingDemo ? (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                DADOS DEMO
+              </span>
+            ) : (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                OBSERVADO
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-400 mt-1">
+            Substitui a planilha do Excel com dados informados ou colados por você — nunca misturando DEMO com cidades reais.
+          </p>
+        </div>
+
+        {realCities.length === 0 && (
+          <button
+            type="button"
+            onClick={() => setShowDemo((v) => !v)}
+            className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-purple-300" />
+            {showDemo ? "Ocultar exemplo DEMO" : "Mostrar exemplo DEMO"}
+          </button>
+        )}
+      </div>
+
+      {/* Totais consolidados */}
+      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+        <div className="rounded-xl bg-[#0C1427] border border-white/8 p-3">
+          <div className="text-[10px] text-slate-400">Cidades</div>
+          <div className="text-lg font-bold text-amber-200 tabular-nums">{summary.cityCount}</div>
+        </div>
+        {(
+          [
+            ["wood", "Madeira"],
+            ["wine", "Vinho"],
+            ["marble", "Mármore"],
+            ["crystal", "Cristal"],
+            ["sulphur", "Enxofre"],
+          ] as Array<[ResourceKey, string]>
+        ).map(([k, label]) => (
+          <div key={k} className="rounded-xl bg-[#0C1427] border border-white/8 p-3">
+            <div className="text-[10px] text-slate-400">{label}</div>
+            <div className="text-base font-semibold text-slate-100 tabular-nums">
+              {summary.totalStock[k].toLocaleString("pt-BR")}
+            </div>
+            <div className="text-[10px] text-slate-400 tabular-nums">
+              {summary.totalNetPerHour[k] >= 0 ? "+" : ""}
+              {summary.totalNetPerHour[k]}/h
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Alertas de corrupção */}
+      {summary.corruptionWarnings.length > 0 && (
+        <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 flex items-start gap-2.5 text-xs text-rose-200">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-semibold">Alerta de corrupção:</span>{" "}
+            {summary.corruptionWarnings
+              .map(
+                (w) =>
+                  `${w.cityName} (Governador ${w.governorLevel} < Palácio ${w.palaceLevel})`,
+              )
+              .join(", ")}
+            .
+          </div>
+        </div>
+      )}
+
+      {/* Tabela de cidades */}
+      <div className="rounded-xl bg-[#0C1427] border border-white/8 overflow-hidden">
+        <table className="w-full text-xs text-left">
+          <thead className="bg-[#080D1B] text-[11px] text-slate-400 border-b border-white/5">
+            <tr>
+              <th className="px-4 py-2.5">Cidade</th>
+              <th className="px-3 py-2.5">Câmara</th>
+              <th className="px-3 py-2.5 text-right">Madeira</th>
+              <th className="px-3 py-2.5 text-right">Vinho</th>
+              <th className="px-3 py-2.5 text-right">Mármore</th>
+              <th className="px-3 py-2.5 text-right">Cristal</th>
+              <th className="px-3 py-2.5 text-right">Enxofre</th>
+              <th className="px-3 py-2.5 text-right">Ação</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {activeCities.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                  Nenhuma cidade cadastrada ainda. Adicione abaixo ou cole os recursos do jogo.
+                </td>
+              </tr>
+            ) : (
+              activeCities.map((c) => (
+                <tr key={c.id} className="hover:bg-white/[0.02]">
+                  <td className="px-4 py-2.5 font-medium text-slate-100">
+                    {c.name}
+                    {c.isCapital && (
+                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
+                        Capital
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-slate-300">Nv. {c.townHallLevel}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.wood.toLocaleString("pt-BR")}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.wine.toLocaleString("pt-BR")}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.marble.toLocaleString("pt-BR")}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.crystal.toLocaleString("pt-BR")}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{c.stock.sulphur.toLocaleString("pt-BR")}</td>
+                  <td className="px-3 py-2.5 text-right">
+                    {!c.isDemo && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCity(c.id)}
+                        className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
+                        title="Remover cidade"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Cadastro rápido + Importação por colar texto */}
+      <div className="rounded-xl bg-[#0C1427] border border-amber-500/20 p-4 space-y-3">
+        <div className="flex items-center gap-2 text-sm font-semibold text-amber-200">
+          <ClipboardPaste className="w-4 h-4" />
+          Adicionar cidade (manual ou colando Ctrl+V)
+        </div>
+
+        <div className="grid sm:grid-cols-5 gap-2.5">
+          <input
+            type="text"
+            placeholder="Nome da cidade"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            className="sm:col-span-2 rounded-lg bg-[#070B16] border border-white/10 px-3 py-1.5 text-xs text-slate-100"
+          />
+          <select
+            value={newLuxury}
+            onChange={(e) => setNewLuxury(e.target.value as Exclude<ResourceKey, "wood">)}
+            className="rounded-lg bg-[#070B16] border border-white/10 px-2.5 py-1.5 text-xs text-slate-100"
+          >
+            <option value="wine">Ilha de Vinho</option>
+            <option value="marble">Ilha de Mármore</option>
+            <option value="crystal">Ilha de Cristal</option>
+            <option value="sulphur">Ilha de Enxofre</option>
+          </select>
+          <input
+            type="number"
+            min={1}
+            value={newTh}
+            onChange={(e) => setNewTh(Number(e.target.value) || 1)}
+            placeholder="Câmara"
+            className="rounded-lg bg-[#070B16] border border-white/10 px-2.5 py-1.5 text-xs text-slate-100"
+          />
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isCapital}
+                onChange={(e) => setIsCapital(e.target.checked)}
+              />
+              Capital
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={palaceOrGov}
+              onChange={(e) => setPalaceOrGov(Number(e.target.value) || 0)}
+              title={isCapital ? "Nível do Palácio" : "Nível da Residência do Governador"}
+              className="w-16 rounded-lg bg-[#070B16] border border-white/10 px-2 py-1.5 text-xs text-slate-100"
+            />
+          </div>
+        </div>
+
+        <textarea
+          rows={2}
+          value={pasteText}
+          onChange={(e) => setPasteText(e.target.value)}
+          placeholder="Opcional: cole aqui os recursos (ex.: Madeira: 12.450 Vinho: 8.200 Mármore: 4.100 Cristal: 500 Enxofre: 1.200)"
+          className="w-full rounded-lg bg-[#070B16] border border-white/10 px-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 resize-none"
+        />
+
+        {pastePreview && (
+          <div className="rounded-lg bg-[#070B16] border border-white/8 px-3 py-2 text-[11px] space-y-1">
+            {pastePreview.suggestedStock && Object.keys(pastePreview.suggestedStock).length > 0 && (
+              <div className="flex items-center gap-2 text-emerald-300">
+                <Check className="w-3.5 h-3.5" />
+                <span>
+                  Prévia: Madeira {pastePreview.suggestedStock.wood ?? 0} · Vinho{" "}
+                  {pastePreview.suggestedStock.wine ?? 0} · Mármore{" "}
+                  {pastePreview.suggestedStock.marble ?? 0} · Cristal{" "}
+                  {pastePreview.suggestedStock.crystal ?? 0} · Enxofre{" "}
+                  {pastePreview.suggestedStock.sulphur ?? 0}
+                </span>
+              </div>
+            )}
+            {pastePreview.warnings.map((w) => (
+              <div key={w} className="text-amber-300">
+                {w}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleAddCity}
+            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#070B16] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Salvar cidade localmente
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
